@@ -663,7 +663,9 @@ function EquipoAccesos({ onClave }: { onClave: (id: string, nombre: string) => v
                 <span className="block text-[13px] font-medium">{m.nombre} <span className="font-normal text-text-muted">· {m.rol}</span></span>
                 <span className="block text-[12px] text-text-muted truncate">{m.email}</span>
               </span>
-              <button onClick={() => onClave(m.id, m.nombre)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border"><KeyRound className="size-3.5" />Nueva contraseña</button>
+              {INVITADOS.some((x) => x.id === m.id)
+                ? <ClaveInvitado id={m.id} />
+                : <button onClick={() => onClave(m.id, m.nombre)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border"><KeyRound className="size-3.5" />Nueva contraseña</button>}
             </li>
           ))}
           {!equipo.length && <li className="px-4 py-6 text-[13px] text-text-muted">Todavía no hay nadie más en el equipo.</li>}
@@ -729,5 +731,45 @@ function NuevaClaveSheet({ persona, onClose }: { persona: { id: string; nombre: 
         </SheetBody>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/* Invitado (p. ej. Instinct): el admin le elige una contraseña fija. Entra por /invitado, solo con contraseña */
+function ClaveInvitado({ id }: { id: string }) {
+  const toast = useToast();
+  const [abierto, setAbierto] = useState(false);
+  const [clave, setClave] = useState('');
+  const [ver, setVer] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (clave.length < 8) return setError('Mínimo 8 caracteres.');
+    setGuardando(true);
+    const { data: s } = await supabase.auth.getSession();
+    const r = await fetch('/api/clave', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.session?.access_token }, body: JSON.stringify({ id, password: clave }) });
+    const j = await r.json().catch(() => ({}));
+    setGuardando(false);
+    if (!r.ok) return setError(j.error ?? 'No se pudo guardar');
+    setClave(''); setAbierto(false); setError(null);
+    toast('Contraseña de invitado guardada. Entra por /invitado');
+  };
+  const copiarLink = async () => { await copyToClipboard(location.origin + '/invitado'); toast('Link de ingreso copiado'); };
+  if (!abierto) return (
+    <span className="flex items-center gap-1.5">
+      <button onClick={copiarLink} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border">Copiar link de ingreso</button>
+      <button onClick={() => setAbierto(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-border"><KeyRound className="size-3.5" />Elegir contraseña</button>
+    </span>
+  );
+  return (
+    <form onSubmit={guardar} className="w-full flex flex-wrap items-center gap-2" noValidate>
+      <input id={'clave-invitado-' + id} aria-label="Contraseña del invitado" type={ver ? 'text' : 'password'} autoComplete="new-password" value={clave} autoFocus
+        onChange={(e) => { setClave(e.target.value); setError(null); }} placeholder="Contraseña fija (mínimo 8)"
+        className="h-9 flex-1 min-w-[180px] rounded-lg bg-surface-raised px-3 text-[13px] outline-none focus:ring-2 focus:ring-[var(--accent-ring)]" />
+      <button type="button" onClick={() => setVer(!ver)} className="h-9 px-2 text-[12px] text-text-muted hover:text-text-primary">{ver ? 'Ocultar' : 'Ver'}</button>
+      <button type="submit" disabled={guardando} className="h-9 px-3 rounded-lg bg-ink text-on-ink text-[12px] font-medium hover:bg-ink-hover disabled:opacity-60">{guardando ? 'Guardando…' : 'Guardar'}</button>
+      <button type="button" onClick={() => { setAbierto(false); setClave(''); setError(null); }} className="h-9 px-2 text-[12px] text-text-muted hover:text-text-primary">Cancelar</button>
+      {error && <span className="w-full text-[12px] text-err-fg">{error}</span>}
+    </form>
   );
 }

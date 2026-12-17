@@ -25,13 +25,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: yo } = await admin.from('profiles').select('rol').eq('id', quien.user.id).single();
   if (yo?.rol !== 'admin') return res.status(403).json({ error: 'Solo el admin puede generar contraseñas' });
 
-  const { id } = req.body ?? {};
+  const { id, password: elegida } = req.body ?? {};
   if (!id) return res.status(400).json({ error: 'Falta la persona' });
   const { data: destino } = await admin.from('profiles').select('id, email, rol, nombre, rol_texto').eq('id', id).single();
   if (!destino) return res.status(404).json({ error: 'No encontré esa cuenta' });
   if (destino.rol === 'admin') return res.status(400).json({ error: 'Tu propia contraseña cambiala desde Mi cuenta' });
 
-  const password = nueva();
+  // a un invitado (p. ej. un asistente de IA) el admin le puede poner una contraseña fija elegida por él
+  const invitado = /^invitad/i.test(destino.rol_texto ?? '');
+  if (elegida !== undefined && !invitado) return res.status(400).json({ error: 'Solo a los invitados se les elige la contraseña' });
+  if (elegida !== undefined && String(elegida).length < 8) return res.status(400).json({ error: 'La contraseña tiene que tener al menos 8 caracteres' });
+  const password = elegida !== undefined ? String(elegida) : nueva();
   // también confirma el mail, por si la cuenta se creó sin confirmar (si no, no puede entrar)
   const { error } = await admin.auth.admin.updateUserById(destino.id, { password, email_confirm: true });
   if (error) return res.status(500).json({ error: error.message });
@@ -40,5 +44,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   await admin.from('profiles').update({ debe_cambiar_clave: !/^invitad/i.test(destino.rol_texto ?? '') }).eq('id', destino.id);
 
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json({ ok: true, email: destino.email, nombre: destino.nombre, password });
+  return res.status(200).json({ ok: true, email: destino.email, nombre: destino.nombre, ...(elegida !== undefined ? {} : { password }) });
 }

@@ -12,7 +12,8 @@ import { usuarioDe } from './data';
 export default function Login() {
   const { entrar: login, pedirRecuperacion } = useStore();
   const [enviado, setEnviado] = useState<'no' | 'enviando' | 'si'>('no');
-  const [email, setEmail] = useState('');
+  const invitado = typeof location !== 'undefined' && location.pathname.replace(/\/+$/, '') === '/invitado';
+  const [email, setEmail] = useState(invitado ? 'instinct' : '');
   const [pass, setPass] = useState('');
   const [ver, setVer] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,8 +57,8 @@ export default function Login() {
 
         <div className="relative flex flex-col items-center text-center mb-7">
           <Logo className="w-[72px] mb-5" />
-          <h1 className="text-[22px] font-bold tracking-[-0.03em]">Ingresá a tu proyecto</h1>
-          <p className="text-[13px] text-text-muted mt-1.5 max-w-[30ch]">Con el usuario y la contraseña que te pasó el estudio.</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.03em]">{invitado ? 'Ingreso de invitado' : 'Ingresá a tu proyecto'}</h1>
+          <p className="text-[13px] text-text-muted mt-1.5 max-w-[30ch]">{invitado ? 'Escribí la contraseña de invitado que te pasó el estudio.' : 'Con el usuario y la contraseña que te pasó el estudio.'}</p>
         </div>
 
         <AnimatePresence>
@@ -72,7 +73,7 @@ export default function Login() {
         </AnimatePresence>
 
         <form onSubmit={submit} className="relative space-y-4" noValidate>
-          <LockInput id="login-email" label="Usuario o email" type="text" placeholder="tu usuario" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} leftIcon={<Mail className="size-4" />} />
+          {!invitado && <LockInput id="login-email" label="Usuario o email" type="text" placeholder="tu usuario" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} leftIcon={<Mail className="size-4" />} />}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
