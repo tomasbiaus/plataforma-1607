@@ -27,7 +27,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const { id } = req.body ?? {};
   if (!id) return res.status(400).json({ error: 'Falta la persona' });
-  const { data: destino } = await admin.from('profiles').select('id, email, rol, nombre').eq('id', id).single();
+  const { data: destino } = await admin.from('profiles').select('id, email, rol, nombre, rol_texto').eq('id', id).single();
   if (!destino) return res.status(404).json({ error: 'No encontré esa cuenta' });
   if (destino.rol === 'admin') return res.status(400).json({ error: 'Tu propia contraseña cambiala desde Mi cuenta' });
 
@@ -36,7 +36,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { error } = await admin.auth.admin.updateUserById(destino.id, { password, email_confirm: true });
   if (error) return res.status(500).json({ error: error.message });
   // al entrar con esta, la plataforma le pide que elija la suya
-  await admin.from('profiles').update({ debe_cambiar_clave: true }).eq('id', destino.id);
+  // (salvo los invitados, como un asistente de IA: esa contraseña es la que usa el asistente)
+  await admin.from('profiles').update({ debe_cambiar_clave: !/^invitad/i.test(destino.rol_texto ?? '') }).eq('id', destino.id);
 
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({ ok: true, email: destino.email, nombre: destino.nombre, password });
