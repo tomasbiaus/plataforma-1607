@@ -6,7 +6,7 @@ import { GaleriaArchivos } from './Archivos';
 import { cn } from './lib/utils';
 import { motionTransitions } from './lib/motion-tokens';
 import logoSvg from './logo.svg?raw';
-import { EQUIPO, type EstadoEntrega, type Proyecto, type Entrega } from './data';
+import { EQUIPO, INVITADOS, type EstadoEntrega, type Proyecto, type Entrega } from './data';
 
 const TEMAS: { id: Tema; label: string; icon: typeof Sun }[] = [
   { id: 'claro', label: 'Claro', icon: Sun },
@@ -48,7 +48,7 @@ export const Logo = ({ className }: { className?: string }) => (
 );
 
 export const Avatar = ({ id, size = 28, ring = false }: { id: string; size?: number; ring?: boolean }) => {
-  const p = EQUIPO.find((e) => e.id === id);
+  const p = EQUIPO.find((e) => e.id === id) ?? INVITADOS.find((e) => e.id === id);
   // el negro de marca (#1A1A1A) se invierte en modo oscuro para que no desaparezca
   const tinta = !p?.tono || p.tono.toUpperCase() === '#1A1A1A';
   return (
