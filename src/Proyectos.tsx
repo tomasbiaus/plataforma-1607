@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, ChevronLeft, ChevronRight, Table2, Columns3, GanttChart, CalendarDays, Layers, Flag, Zap, Sparkles, Users, CircleDot, Building2, Check as CheckIcon, ChevronDown, X, Archive, Lock } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Table2, Columns3, GanttChart, CalendarDays, Layers, Flag, Zap, Sparkles, Users, CircleDot, Building2, Check as CheckIcon, ChevronDown, X, Archive, Lock, Hourglass } from 'lucide-react';
 import { cn } from './lib/utils';
 import { motionTransitions } from './lib/motion-tokens';
 import { Avatar, AvatarStack, PillNav, Btn, Card, Fade, useToast } from './ui';
 import { useStore, useTareas, useArchivo } from './store';
 import { NuevoProyectoSheet, AutomatizacionesSheet, ArchivoSheet } from './Paneles';
 import { GooeyMenu } from './easyui/GooeyMenu';
-import { CLIENTES, EQUIPO, ETAPAS, esAdmin, terminado, HOY, fecha, dias, addDias, type Tarea, type EstadoTarea, type Prioridad, type Proyecto } from './data';
+import { CLIENTES, EQUIPO, ETAPAS, esAdmin, diasTrabada, terminado, HOY, fecha, dias, addDias, type Tarea, type EstadoTarea, type Prioridad, type Proyecto } from './data';
 import { DatePicker } from './easyui/DatePicker';
 
 /* ───────── piezas compartidas ───────── */
@@ -170,7 +170,7 @@ const SIN_FILTRO: Filtro = { quien: [], estado: [], prioridad: [], cliente: [] }
 const hayFiltro = (f: Filtro) => !!(f.quien.length || f.estado.length || f.prioridad.length || f.cliente.length);
 const filtrar = (ts: Tarea[], f: Filtro) => ts.filter((t) =>
   (!f.quien.length || t.quien.some((q) => f.quien.includes(q))) &&
-  (!f.estado.length || f.estado.includes(t.estado)) &&
+  (!f.estado.length || f.estado.includes(t.estado) || (f.estado.includes('trabada') && diasTrabada(t) > 0)) &&
   (!f.prioridad.length || f.prioridad.includes(t.prioridad ?? 'sin')) &&
   (!f.cliente.length || f.cliente.includes(t.cliente)));
 
@@ -234,7 +234,7 @@ function Filtros({ f, setF, etapas }: { f: Filtro; setF: (f: Filtro) => void; et
       <FiltroResponsables value={f.quien} onChange={(quien) => setF({ ...f, quien })} etapas={etapas} />
       {!etapas && <>
         <FiltroMulti label="Estado" icono={CircleDot} value={f.estado} onChange={(estado) => setF({ ...f, estado })}
-          opciones={(['pendiente', 'curso', 'hecha'] as EstadoTarea[]).map((e) => ({ id: e, label: ESTADOS[e].label, dot: `var(--st-${e})`, n: cuenta((t) => t.estado === e) }))} />
+          opciones={[...(['pendiente', 'curso', 'hecha'] as EstadoTarea[]).map((e) => ({ id: e, label: ESTADOS[e].label, dot: `var(--st-${e})`, n: cuenta((t) => t.estado === e) })), { id: 'trabada', label: 'Trabados (2+ días)', dot: 'var(--warn)', n: cuenta((t) => diasTrabada(t) > 0) }]} />
         <FiltroMulti label="Prioridad" icono={Flag} value={f.prioridad} onChange={(prioridad) => setF({ ...f, prioridad })}
           opciones={[...['alta', 'media', 'baja'].map((p) => ({ id: p, label: PRIO[p].label, dot: p === 'alta' ? 'var(--err)' : p === 'media' ? 'var(--warn)' : 'var(--ok)', n: cuenta((t) => t.prioridad === p && t.estado !== 'hecha') })), { id: 'sin', label: 'Sin prioridad', n: cuenta((t) => !t.prioridad && t.estado !== 'hecha') }]} />
         <FiltroMulti label="Cliente" icono={Building2} value={f.cliente} onChange={(cliente) => setF({ ...f, cliente })}
@@ -339,7 +339,7 @@ function Tabla({ f, nueva, setNueva }: { f: Filtro; nueva: boolean; setNueva: (b
               {lista.map((t) => (
                 <motion.tr key={t.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => abrirTarea(t.id)} className="hover:bg-surface-hover cursor-pointer">
                   <td className="px-3 pl-4 py-2.5 max-w-[170px]"><ClienteTag id={t.cliente} /></td>
-                  <td className={cn('px-3 py-2.5 font-medium', t.estado === 'hecha' && 'text-text-muted')}>{t.titulo}{t.privada && <span className="ml-1.5 text-[10px] text-text-subtle font-normal">· solo vos</span>}{!!t.checklist?.length && <span className="ml-1.5 text-[11px] text-text-subtle font-normal tnum">{t.checklist.filter((c) => c.hecha).length}/{t.checklist.length}</span>}</td>
+                  <td className={cn('px-3 py-2.5 font-medium', t.estado === 'hecha' && 'text-text-muted')}>{t.titulo}<Trabada t={t} />{t.privada && <span className="ml-1.5 text-[10px] text-text-subtle font-normal">· solo vos</span>}{!!t.checklist?.length && <span className="ml-1.5 text-[11px] text-text-subtle font-normal tnum">{t.checklist.filter((c) => c.hecha).length}/{t.checklist.length}</span>}</td>
                   <td className="px-3 py-2.5"><AvatarStack ids={t.quien} size={22} /></td>
                   <td className="px-3 py-2.5"><EstadoPill t={t} /></td>
                   <td className="px-3 py-2.5"><PrioridadTag p={t.prioridad} /></td>
@@ -651,3 +651,15 @@ function Calendario({ f, abrir }: { f: Filtro; abrir: (id: string) => void }) {
 }
 
 export { ETAPAS };
+
+/* Etiqueta "Trabado · N días": hace 2 días hábiles o más que el pedido no cambia de estado */
+function Trabada({ t }: { t: Tarea }) {
+  const d = diasTrabada(t);
+  if (!d) return null;
+  return (
+    <span title={`Hace ${d} días hábiles que está ${t.estado === 'pendiente' ? 'sin empezar' : 'en curso sin cambiar de estado'}`}
+      className="ml-1.5 inline-flex items-center gap-1 h-5 px-1.5 rounded-md bg-warn-bg text-warn-fg text-[10px] font-semibold align-middle whitespace-nowrap">
+      <Hourglass className="size-3" />Trabado · {d} {d === 1 ? 'día' : 'días'}
+    </span>
+  );
+}

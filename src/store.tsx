@@ -19,7 +19,7 @@ export type NuevoProyecto = { cliente: string; plan: Plan; inicio: string; email
 export type NumerosEstado = { tiene_clave: boolean; abierto: boolean } | null;
 export type Ajustes = { pct_equipo: number; plan_anual: Record<string, any> };
 
-export type Notificacion = { id: string; tipo: 'asignada' | 'cambio' | 'cliente'; texto: string; detalle: string | null; actor: string | null; proyecto: string | null; tarea: string | null; leida: boolean; creado: string };
+export type Notificacion = { id: string; tipo: 'asignada' | 'cambio' | 'cliente' | 'trabada'; texto: string; detalle: string | null; actor: string | null; proyecto: string | null; tarea: string | null; leida: boolean; creado: string };
 
 type Store = {
   listo: boolean;
@@ -232,7 +232,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         id: t.id, cliente: clavePorId[t.cliente_id] ?? '', proyecto: t.proyecto_id ?? undefined, titulo: t.titulo,
         quien: (resp.data ?? []).filter((x: any) => x.tarea_id === t.id).map((x: any) => x.profile_id),
         estado: t.estado, prioridad: t.prioridad, inicio: t.inicio, fin: t.fin, equipo: t.equipo ?? [], etapa: t.etapa ?? undefined,
-        privada: t.privada, archivada: !!t.archivada, plantilla: t.plantilla, notion: t.notion, notas: t.notas ?? '', checklist: t.checklist ?? [], links: t.links ?? [], archivos: t.archivos ?? [],
+        privada: t.privada, estadoDesde: t.estado_desde, archivada: !!t.archivada, plantilla: t.plantilla, notion: t.notion, notas: t.notas ?? '', checklist: t.checklist ?? [], links: t.links ?? [], archivos: t.archivos ?? [],
         historial: (hist.data ?? []).filter((h: any) => h.tarea_id === t.id).map((h: any) => ({ quien: quienDe(h.tipo, h.quien), texto: h.texto, cuando: hace(h.creado) })),
       })));
       setSesion((s) => (s?.tipo === 'estudio' ? s : { tipo: 'estudio', persona: yo.id }));
@@ -416,7 +416,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (t) store.setEstadoTarea(tid, t.estado === 'hecha' ? 'pendiente' : 'hecha');
     },
     setEstadoTarea: (tid, e) => {
-      setTareas((ts) => ts.map((x) => (x.id === tid ? { ...x, estado: e } : x)));
+      setTareas((ts) => ts.map((x) => (x.id === tid ? { ...x, estado: e, estadoDesde: x.estado === e ? x.estadoDesde : new Date().toISOString() } : x)));
       rpc('estado_tarea', { tarea: tid, nuevo: e }).then(recargar, (er) => { fallo(er); recargar(); });
     },
     agregarTarea: async (t) => {

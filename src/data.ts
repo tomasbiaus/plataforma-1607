@@ -58,6 +58,7 @@ export type Tarea = {
   notion?: boolean;
   etapa?: string;
   privada?: boolean; // solo la ve el admin
+  estadoDesde?: string; // desde cuándo está en su estado actual
   archivada?: boolean; // terminada y guardada en el Archivo
   plantilla?: boolean;
   notas?: string;
@@ -147,3 +148,17 @@ export const usuarioValido = (v: string) => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(v
 
 export const usd = (n: number) => 'USD ' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
 export const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'cliente';
+
+/** Días hábiles (lun a vie) desde una fecha hasta hoy */
+export const diasHabiles = (desde?: string | null) => {
+  if (!desde) return 0;
+  const d = new Date(desde); d.setHours(0, 0, 0, 0);
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  let n = 0;
+  for (let x = new Date(d.getTime() + 864e5); x <= hoy; x = new Date(x.getTime() + 864e5)) if (x.getDay() !== 0 && x.getDay() !== 6) n++;
+  return n;
+};
+/** Un pedido está trabado si lleva 2 o más días hábiles sin cambiar de estado (y no está hecho) */
+export const DIAS_TRABADA = 2;
+export const diasTrabada = (t: { estado: string; estadoDesde?: string; archivada?: boolean }) =>
+  t.estado === 'hecha' || t.archivada ? 0 : (diasHabiles(t.estadoDesde) >= DIAS_TRABADA ? diasHabiles(t.estadoDesde) : 0);

@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, UserPlus, PencilLine, MessageSquare, CheckCheck } from 'lucide-react';
+import { Bell, UserPlus, PencilLine, MessageSquare, CheckCheck, Hourglass } from 'lucide-react';
 import { cn } from './lib/utils';
 import { motionTransitions } from './lib/motion-tokens';
 import { useStore, type Notificacion } from './store';
 import { hace } from './data';
 
-const ICONO: Record<Notificacion['tipo'], React.ElementType> = { asignada: UserPlus, cambio: PencilLine, cliente: MessageSquare };
+const ICONO: Record<Notificacion['tipo'], React.ElementType> = { asignada: UserPlus, cambio: PencilLine, cliente: MessageSquare, trabada: Hourglass };
 
 /** Campanita de avisos: te asignan o cambian una tarea, un cliente responde */
 export function Campanita({ abrirProyecto, lado = 'izquierda', className }: { abrirProyecto: (id: string) => void; lado?: 'izquierda' | 'derecha'; className?: string }) {
@@ -82,7 +82,7 @@ export function Campanita({ abrirProyecto, lado = 'izquierda', className }: { ab
                 return (
                   <li key={n.id}>
                     <button onClick={() => ir(n)} className={cn('w-full flex gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover', !n.leida && 'bg-[var(--accent-subtle)]')}>
-                      <span className={cn('grid place-items-center size-8 rounded-full shrink-0', n.tipo === 'cliente' ? 'bg-err-bg text-rojo' : 'bg-surface-raised text-text-secondary')}>
+                      <span className={cn('grid place-items-center size-8 rounded-full shrink-0', n.tipo === 'cliente' ? 'bg-err-bg text-rojo' : n.tipo === 'trabada' ? 'bg-warn-bg text-warn-fg' : 'bg-surface-raised text-text-secondary')}>
                         <Icono className="size-4" strokeWidth={1.8} />
                       </span>
                       <span className="min-w-0 flex-1">
