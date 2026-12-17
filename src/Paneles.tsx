@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, Link2, Lock, Zap, ArrowUpRight, Sparkles, ListChecks, StickyNote, History, Trash2, KeyRound, LogOut, Archive, ArchiveRestore, Hash, Paperclip, Download, Loader2 } from 'lucide-react';
-import { cn } from './lib/utils';
+import { cn, copyToClipboard } from './lib/utils';
 import { motionTransitions } from './lib/motion-tokens';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetBody, SheetFooter } from './easyui/sheet';
 import { Avatar, Btn, TemaSwitch, useToast, ConfirmBtn } from './ui';
 import { useStore, useArchivo, type NuevoProyecto } from './store';
-import { CLIENTES, EQUIPO, ETAPAS, terminado, HOY, fecha, addDias, persona, adminId, disenadores, esAdmin, usuarioDe, type Prioridad } from './data';
+import { CLIENTES, EQUIPO, ETAPAS, terminado, hace, HOY, fecha, addDias, persona, adminId, disenadores, esAdmin, usuarioDe, type Prioridad } from './data';
 import { PLANES, tareasDePlantilla, type Plan } from './plantilla';
 import { GaleriaArchivos } from './Archivos';
 import { EstadoPill, Check, ClienteTag } from './Proyectos';
@@ -435,6 +435,7 @@ export function CuentaSheet({ open, onClose }: { open: boolean; onClose: () => v
             <TemaSwitch conTexto className="w-full" />
             <p className="text-[12px] text-text-muted">Automático sigue el modo de tu compu o celular.</p>
           </section>
+          <ConectarAsistente />
           <form onSubmit={guardar} className="space-y-3" noValidate>
             <h3 className="eyebrow flex items-center gap-1.5"><KeyRound className="size-3.5" />Cambiar contraseña</h3>
             <label className="block space-y-1.5"><span className="text-[12px] text-text-muted">Contraseña actual</span>
@@ -577,6 +578,64 @@ function ArchivosPedido({ tid, archivos }: { tid: string; archivos: import('./da
         <button type="button" onClick={() => input.current?.click()} className="w-full rounded-xl border border-dashed border-border px-3 py-5 text-center text-[12px] text-text-muted hover:border-border-hover hover:text-text-secondary">
           Tocá para subir o arrastrá acá PDFs, imágenes o videos. Se ven sin descargarlos.
         </button>
+      )}
+    </section>
+  );
+}
+
+/* Claves personales para que un asistente de IA (Instinct, Claude…) use la plataforma por MCP */
+const URL_MCP = 'https://plataforma-1607.vercel.app/api/mcp';
+function ConectarAsistente() {
+  const { clavesApi, crearClaveApi, borrarClaveApi } = useStore();
+  const toast = useToast();
+  const [claves, setClaves] = useState<Awaited<ReturnType<typeof clavesApi>>>([]);
+  const [nueva, setNueva] = useState<string | null>(null);
+  const [nombre, setNombre] = useState('Instinct');
+  const [creando, setCreando] = useState(false);
+  const cargar = React.useCallback(() => { clavesApi().then(setClaves); }, [clavesApi]);
+  React.useEffect(() => { cargar(); }, []);
+  const crear = async () => {
+    setCreando(true);
+    const c = await crearClaveApi(nombre);
+    setCreando(false);
+    if (c) { setNueva(c); cargar(); }
+  };
+  const copiar = async (txt: string, que: string) => { await copyToClipboard(txt); toast(`${que} copiada`); };
+  return (
+    <section className="space-y-3">
+      <h3 className="eyebrow flex items-center gap-1.5"><Sparkles className="size-3.5" />Conectar un asistente de IA</h3>
+      <p className="text-[12px] text-text-muted leading-relaxed">Para que Instinct, Claude u otro asistente pueda ver, cargar y mover tus pedidos. Agregalo como conector MCP con esta dirección y una clave tuya.</p>
+      <div className="flex items-center gap-2 rounded-lg bg-surface-raised px-3 h-9 text-[12px]">
+        <span className="flex-1 truncate font-mono">{URL_MCP}</span>
+        <button type="button" onClick={() => copiar(URL_MCP, 'Dirección')} className="text-text-muted hover:text-text-primary">Copiar</button>
+      </div>
+      {nueva ? (
+        <div className="rounded-xl border border-border p-3 space-y-2">
+          <p className="text-[12px] font-medium">Tu clave nueva. Copiala ahora: después no se vuelve a mostrar.</p>
+          <div className="flex items-center gap-2 rounded-lg bg-surface-raised px-3 h-9 text-[12px]">
+            <span className="flex-1 truncate font-mono">{nueva}</span>
+            <button type="button" onClick={() => copiar(nueva, 'Clave')} className="text-text-muted hover:text-text-primary">Copiar</button>
+          </div>
+          <p className="text-[11px] text-text-muted">En el asistente, poné la clave como encabezado <span className="font-mono">Authorization: Bearer …</span>. Si solo acepta una dirección, usá <button type="button" className="underline" onClick={() => copiar(`${URL_MCP}?key=${nueva}`, 'Dirección con clave')}>la dirección con la clave incluida</button>.</p>
+          <button type="button" onClick={() => setNueva(null)} className="text-[12px] text-text-muted hover:text-text-primary">Listo, ya la guardé</button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <input aria-label="Nombre del asistente" value={nombre} onChange={(e) => setNombre(e.target.value)} className="h-9 flex-1 rounded-lg bg-surface-raised px-3 text-[13px] outline-none focus:ring-2 focus:ring-[var(--accent-ring)]" />
+          <button type="button" onClick={crear} disabled={creando} className="h-9 px-3 rounded-lg bg-ink text-on-ink text-[12px] font-medium hover:bg-ink-hover disabled:opacity-60">{creando ? 'Creando…' : 'Generar clave'}</button>
+        </div>
+      )}
+      {!!claves.length && (
+        <ul className="space-y-1">
+          {claves.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 h-8 px-2 rounded-lg hover:bg-surface-raised text-[12px]">
+              <KeyRound className="size-3.5 text-text-subtle" />
+              <span className="flex-1 truncate">{c.nombre} <span className="text-text-subtle font-mono">…{c.pista}</span></span>
+              <span className="text-text-subtle">{c.ultimo_uso ? 'usada ' + hace(c.ultimo_uso) : 'sin usar'}</span>
+              <button type="button" onClick={async () => { await borrarClaveApi(c.id); toast('Clave borrada: ese asistente ya no puede entrar'); cargar(); }} className="text-text-muted hover:text-rojo">Borrar</button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

@@ -43,6 +43,9 @@ type Store = {
   subirArchivo: (pid: string, eid: string, file: File) => Promise<void>;
   urlArchivo: (path: string) => Promise<string | null>;
   subirArchivosTarea: (tid: string, files: File[]) => Promise<Archivo[]>;
+  clavesApi: () => Promise<{ id: string; nombre: string; pista: string; creado: string; ultimo_uso: string | null }[]>;
+  crearClaveApi: (nombre: string) => Promise<string | null>;
+  borrarClaveApi: (id: string) => Promise<void>;
   quitarArchivoTarea: (path: string) => Promise<void>;
   /** link para ver el archivo en la página (sin descargar), dura 1 hora */
   urlVista: (path: string) => Promise<string | null>;
@@ -370,6 +373,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (e) { fallo(e); }
       await recargar();
+    },
+    clavesApi: async () => {
+      const { data, error } = await supabase.from('claves_api').select('id, nombre, pista, creado, ultimo_uso').order('creado', { ascending: false });
+      if (error) { fallo(error); return []; }
+      return data ?? [];
+    },
+    crearClaveApi: async (nombre) => {
+      const { data, error } = await supabase.rpc('crear_clave_api', { nombre_: nombre });
+      if (error) { fallo(error); return null; }
+      return data as string;
+    },
+    borrarClaveApi: async (id) => {
+      const { error } = await supabase.from('claves_api').delete().eq('id', id);
+      if (error) fallo(error);
     },
     subirArchivosTarea: async (tid, files) => {
       const hechos: Archivo[] = [];
