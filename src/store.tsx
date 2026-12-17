@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
 import {
-  CLIENTES, EQUIPO, ETAPAS, terminado, HOY, fecha, hace, esAdmin, adminId, slug,
+  CLIENTES, EQUIPO, INVITADOS, esInvitado, ETAPAS, terminado, HOY, fecha, hace, esAdmin, adminId, slug,
   type Proyecto, type Tarea, type EstadoEntrega, type EstadoTarea, type Pago, type CobroExtra, type PagoEquipo, type Entrega, type Archivo, aEmail } from './data';
 import { PLANES, tareasDePlantilla, type Plan } from './plantilla';
 
@@ -185,7 +185,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const yo = (perfiles.data ?? []).find((p: any) => p.id === u.user!.id);
     setDebeCambiarClave(!!yo?.debe_cambiar_clave);
     // equipo
-    EQUIPO.splice(0, EQUIPO.length, ...(perfiles.data ?? []).filter((p: any) => p.rol !== 'cliente').sort((a: any, b: any) => (a.rol === 'admin' ? -1 : b.rol === 'admin' ? 1 : a.nombre.localeCompare(b.nombre))).map((p: any) => ({
+    INVITADOS.splice(0, INVITADOS.length, ...(perfiles.data ?? []).filter((p: any) => p.rol === 'equipo' && esInvitado(p.rol_texto)).map((p: any) => ({
+      id: p.id, nombre: p.nombre, rol: p.rol_texto, iniciales: p.iniciales || p.nombre.slice(0, 2).toUpperCase(), tono: p.color, esAdmin: false, email: p.email,
+    })));
+    EQUIPO.splice(0, EQUIPO.length, ...(perfiles.data ?? []).filter((p: any) => p.rol !== 'cliente' && !esInvitado(p.rol_texto)).sort((a: any, b: any) => (a.rol === 'admin' ? -1 : b.rol === 'admin' ? 1 : a.nombre.localeCompare(b.nombre))).map((p: any) => ({
       id: p.id, nombre: p.nombre, rol: p.rol_texto, iniciales: p.iniciales || p.nombre.slice(0, 2).toUpperCase(), tono: p.color, esAdmin: p.rol === 'admin', email: p.email,
     })));
     // clientes

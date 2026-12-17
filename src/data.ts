@@ -19,7 +19,10 @@ export const etapaNombre = (p: { etapa: number; etapas?: string[] | null }) => (
 export type Persona = { id: string; nombre: string; rol: string; iniciales: string; tono: string; esAdmin: boolean; email?: string };
 /** Equipo del estudio (se llena al cargar desde la base) */
 export const EQUIPO: Persona[] = [];
-export const persona = (id: string): Persona => EQUIPO.find((p) => p.id === id) ?? { id, nombre: 'Alguien', rol: '', iniciales: '?', tono: '#A9A79E', esAdmin: false };
+/** Accesos de invitado (p. ej. un asistente de IA): entran como equipo pero no son responsables ni cobran */
+export const INVITADOS: Persona[] = [];
+export const esInvitado = (rolTexto?: string | null) => /^invitad/i.test(rolTexto ?? '');
+export const persona = (id: string): Persona => EQUIPO.find((p) => p.id === id) ?? INVITADOS.find((p) => p.id === id) ?? { id, nombre: 'Alguien', rol: '', iniciales: '?', tono: '#A9A79E', esAdmin: false };
 export const esAdmin = (id?: string | null) => !!id && !!EQUIPO.find((p) => p.id === id)?.esAdmin;
 export const adminId = () => EQUIPO.find((p) => p.esAdmin)?.id ?? '';
 export const disenadores = () => EQUIPO.filter((p) => !p.esAdmin);

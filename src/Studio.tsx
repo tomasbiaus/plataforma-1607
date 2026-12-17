@@ -9,7 +9,7 @@ import { Logo, TemaSwitch, Avatar, AvatarStack, EstadoBadge, PillNav, Btn, Card,
 import { useStore, useTareas } from './store';
 import { TareaPanel, CuentaSheet } from './Paneles';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetBody } from './easyui/sheet';
-import { ETAPAS, ETAPA_DESC, terminado, etapaNombre, EQUIPO, persona, esAdmin, fechaLarga, aEmail, usuarioDe, usuarioValido, type Proyecto, type Tarea } from './data';
+import { ETAPAS, ETAPA_DESC, terminado, etapaNombre, EQUIPO, INVITADOS, persona, esAdmin, fechaLarga, aEmail, usuarioDe, usuarioValido, type Proyecto, type Tarea } from './data';
 import { supabase } from './lib/supabase';
 import ClientPortal from './ClientPortal';
 import { Campanita } from './Campanita';
@@ -650,7 +650,7 @@ function Clientes({ abrir }: { abrir: (id: string) => void }) {
 
 /* Equipo: accesos de Matías, Camila… con botón para generar contraseña nueva */
 function EquipoAccesos({ onClave }: { onClave: (id: string, nombre: string) => void }) {
-  const equipo = EQUIPO.filter((m) => !m.esAdmin);
+  const equipo = [...EQUIPO.filter((m) => !m.esAdmin), ...INVITADOS];
   return (
     <div className="mb-8">
       <p className="eyebrow mb-3">Equipo</p>

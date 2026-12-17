@@ -83,8 +83,8 @@ const diasHabiles = (desde?: string | null) => {
 };
 
 async function equipo() {
-  const { data } = await db.from('profiles').select('id, nombre, rol').in('rol', ['admin', 'equipo']);
-  return data ?? [];
+  const { data } = await db.from('profiles').select('id, nombre, rol, rol_texto').in('rol', ['admin', 'equipo']);
+  return (data ?? []).filter((p: any) => !/^invitad/i.test(p.rol_texto ?? ''));
 }
 async function persona(nombre: string | undefined, yo: Yo) {
   if (!nombre || ['yo', 'mi', 'mí', 'me'].includes(norm(nombre))) return { id: yo.id, nombre: yo.nombre };
