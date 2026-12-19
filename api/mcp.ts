@@ -65,11 +65,20 @@ async function quien(req: VercelRequest): Promise<Yo | null> {
   const clave = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '').trim() || String(req.query.key ?? '');
   if (!clave) return null;
   const huella = createHash('sha256').update(clave).digest('hex');
-  const { data } = await db.from('claves_api').select('id, profile_id').eq('huella', huella).maybeSingle();
-  if (!data) return null;
-  const { data: p } = await db.from('profiles').select('id, nombre, rol').eq('id', data.profile_id).single();
+  let profile_id: string | null = null;
+  // 1) token OAuth (conector de Claude)
+  const { data: tok } = await db.from('oauth_tokens').select('id, profile_id, acceso_vence').eq('acceso', huella).maybeSingle();
+  if (tok && new Date(tok.acceso_vence).getTime() > Date.now()) {
+    profile_id = tok.profile_id;
+    db.from('oauth_tokens').update({ ultimo_uso: new Date().toISOString() }).eq('id', tok.id).then(() => {});
+  } else if (!tok) {
+    // 2) clave fija de "Mi cuenta"
+    const { data } = await db.from('claves_api').select('id, profile_id').eq('huella', huella).maybeSingle();
+    if (data) { profile_id = data.profile_id; db.from('claves_api').update({ ultimo_uso: new Date().toISOString() }).eq('id', data.id).then(() => {}); }
+  }
+  if (!profile_id) return null;
+  const { data: p } = await db.from('profiles').select('id, nombre, rol').eq('id', profile_id).single();
   if (!p || !['admin', 'equipo'].includes(p.rol)) return null;
-  db.from('claves_api').update({ ultimo_uso: new Date().toISOString() }).eq('id', data.id).then(() => {});
   return { id: p.id, nombre: p.nombre, admin: p.rol === 'admin' };
 }
 
@@ -205,12 +214,23 @@ async function llamar(nombre: string, a: any, yo: Yo): Promise<string> {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method === 'GET') return res.status(405).setHeader('Allow', 'POST').json({ error: 'Usá POST (MCP Streamable HTTP)' });
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id');
+  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, Mcp-Session-Id');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (!url || !service) return res.status(500).json({ error: 'Faltan variables de entorno' });
 
   const yo = await quien(req);
-  if (!yo) return res.status(401).setHeader('WWW-Authenticate', 'Bearer').json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Clave inválida. Generá una en Mi cuenta → Conectar un asistente.' } });
+  if (!yo) {
+    const meta = `https://${req.headers['x-forwarded-host'] ?? req.headers.host}/.well-known/oauth-protected-resource`;
+    const conToken = /^Bearer\s+\S/i.test(String(req.headers.authorization ?? ''));
+    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${meta}"` + (conToken ? ', error="invalid_token", error_description="El token no es valido o vencio"' : ''));
+    return res.status(401).json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sin autorización. Conectá el asistente con tu cuenta o con una clave de Mi cuenta.' } });
+  }
+  if (req.method === 'GET') return res.status(405).setHeader('Allow', 'POST').json({ error: 'Usá POST (MCP Streamable HTTP)' });
+  if (req.method === 'DELETE') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
   const msg = req.body ?? {};
   const ok = (result: unknown) => res.status(200).json({ jsonrpc: '2.0', id: msg.id ?? null, result });

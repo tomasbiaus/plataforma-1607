@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import Login, { NuevaClave } from './Login';
 import Studio from './Studio';
 import ClientPortal from './ClientPortal';
+import Autorizar from './Autorizar';
 
 function Avisos() {
   const { avisos, sesion } = useStore();
@@ -42,6 +43,8 @@ function Router() {
       </div>
     );
   }
+  // aprobación del conector (OAuth): primero entrar, después aprobar
+  if (location.pathname.replace(/\/+$/, '') === '/autorizar' && sesion) return <Autorizar />;
   const key = !sesion ? 'login' : sesion.tipo === 'estudio' ? 'e-' + sesion.persona : 'c-' + sesion.proyecto;
   return (
     <AnimatePresence mode={oculto ? 'sync' : 'wait'}>
