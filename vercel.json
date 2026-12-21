@@ -39,5 +39,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/previa.ts": {
+      "maxDuration": 30
+    }
+  }
 }

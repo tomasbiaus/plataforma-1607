@@ -6,6 +6,7 @@ import Login, { NuevaClave } from './Login';
 import Studio from './Studio';
 import ClientPortal from './ClientPortal';
 import Autorizar from './Autorizar';
+import ReferenciasCliente from './refs/ReferenciasCliente';
 
 function Avisos() {
   const { avisos, sesion } = useStore();
@@ -56,6 +57,9 @@ function Router() {
 }
 
 export default function App() {
+  // link privado de referencias: /r/<token>, sin cuenta
+  const link = location.pathname.match(/^\/r\/([\w-]+)\/?$/);
+  if (link) return <ReferenciasCliente token={link[1]} />;
   return (
     <StoreProvider>
       <ToastProvider>

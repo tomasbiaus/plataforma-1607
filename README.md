@@ -51,6 +51,12 @@ Crea los usuarios de Tomás, Matías y Camila, carga clientes, proyectos, cuotas
 
 ---
 
+## Referencias
+
+- **Estudio → Referencias:** se pega un link (Instagram, TikTok, YouTube, Vimeo, Pinterest o cualquier web), `api/previa.ts` busca portada, título y autor, y se completan tags, clientes y "qué mirar". Si la portada no llega, se sube o se pega una captura.
+- **Link privado:** cada cliente tiene uno (`/r/<cliente>-<código>`), sin cuenta. Se puede pausar o cambiar por otro. Solo muestra las referencias de ese cliente.
+- **Base:** `supabase/migrations/010_referencias.sql` (correr una vez, antes de publicar el código). Pruebas: `supabase/test/30_referencias.sql`.
+
 ## Cómo funciona por dentro
 
 - **Seguridad:** las reglas viven en la base (Row Level Security), no en la pantalla. Aunque alguien tocara el código del navegador, un cliente no puede leer otro proyecto, ni el equipo ver los números.

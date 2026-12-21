@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutGrid, FolderKanban, Users, Lock, Zap, LogOut, ArrowLeft, ArrowRight, Eye, Upload, Send, FileText, Plus, CornerDownRight, Copy, UserRound, KeyRound } from 'lucide-react';
+import { LayoutGrid, FolderKanban, Users, Lock, Zap, LogOut, ArrowLeft, ArrowRight, Eye, Upload, Send, FileText, Plus, CornerDownRight, Copy, UserRound, KeyRound, Clapperboard } from 'lucide-react';
 import { cn, copyToClipboard } from './lib/utils';
 import { motionTransitions } from './lib/motion-tokens';
 import { Stepper } from './easyui/stepper';
@@ -15,12 +15,14 @@ import ClientPortal from './ClientPortal';
 import { Campanita } from './Campanita';
 import Proyectos, { TareaRow } from './Proyectos';
 import Numeros from './Numeros';
+import Referencias from './Referencias';
 import { DatePicker } from './easyui/DatePicker';
 
-type Vista = 'resumen' | 'proyectos' | 'clientes' | 'numeros';
+type Vista = 'resumen' | 'proyectos' | 'referencias' | 'clientes' | 'numeros';
 const NAV: { id: Vista; label: string; icon: React.ElementType }[] = [
   { id: 'resumen', label: 'Resumen', icon: LayoutGrid },
   { id: 'proyectos', label: 'Proyectos', icon: FolderKanban },
+  { id: 'referencias', label: 'Referencias', icon: Clapperboard },
   { id: 'clientes', label: 'Clientes', icon: Users },
 ];
 
@@ -105,6 +107,8 @@ export default function Studio({ yo }: { yo: string }) {
             <Numeros abrir={setAbierto} />
           ) : vista === 'proyectos' ? (
             <Proyectos abrir={setAbierto} Etapas={Tablero} />
+          ) : vista === 'referencias' ? (
+            <Referencias />
           ) : (
             <Clientes abrir={setAbierto} />
           )}
