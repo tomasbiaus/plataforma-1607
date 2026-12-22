@@ -7,6 +7,7 @@ export type Referencia = {
   tags: string[]; portada: string | null; clientes: string[]; creado: string;
 };
 export type LinkCliente = { cliente_id: string; token: string; activo: boolean };
+export type Entradas = { cliente_id: string; veces: number; dispositivos: number; ultima: string; recientes: { cuando: string; celular: boolean }[] };
 export type Previa = { plataforma: Plataforma; url: string; titulo: string; autor: string; tags: string[]; imagen: string | null };
 export type Vista = { cliente: string; referencias: Omit<Referencia, 'clientes'>[] };
 
@@ -25,6 +26,18 @@ export async function cargar(): Promise<{ refs: Referencia[]; links: LinkCliente
 
 export async function verLink(token: string): Promise<Vista | null> {
   return ok(await supabase.rpc('referencias_ver', { token_: token })) as Vista | null;
+}
+
+/** Quién abrió los links: un resumen por cliente */
+export const entradas = async () => ok(await supabase.from('referencias_entradas').select('*')) as Entradas[];
+
+/** Avisa que abrieron el link. Si falla, el cliente ni se entera. */
+export async function registrarVisita(token: string) {
+  let v = '';
+  try { v = localStorage.getItem('1607-visitante') ?? ''; } catch { /* sin almacenamiento */ }
+  if (!/^[0-9a-f-]{36}$/.test(v)) { v = crypto.randomUUID(); try { localStorage.setItem('1607-visitante', v); } catch { /* sin almacenamiento */ } }
+  const celular = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  await supabase.rpc('referencias_visita', { token_: token, visitante_: v, celular_: celular });
 }
 
 export async function previsualizar(url: string): Promise<Previa> {

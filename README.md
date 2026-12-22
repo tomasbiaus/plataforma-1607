@@ -55,6 +55,7 @@ Crea los usuarios de Tomás, Matías y Camila, carga clientes, proyectos, cuotas
 
 - **Estudio → Referencias:** se pega un link (Instagram, TikTok, YouTube, Vimeo, Pinterest o cualquier web), `api/previa.ts` busca portada, título y autor, y se completan tags, clientes y "qué mirar". Si la portada no llega, se sube o se pega una captura.
 - **Link privado:** cada cliente tiene uno (`/r/<cliente>-<código>`), sin cuenta. Se puede pausar o cambiar por otro. Solo muestra las referencias de ese cliente.
+- **Entradas:** cada link muestra cuándo lo abrieron, cuántas veces y desde cuántos dispositivos (sin IP ni nombres). No cuenta al estudio con sesión iniciada, ni recargas dentro de los 30 minutos. `011_referencias_visitas.sql`.
 - **Base:** `supabase/migrations/010_referencias.sql` (correr una vez, antes de publicar el código). Pruebas: `supabase/test/30_referencias.sql`.
 
 ## Cómo funciona por dentro

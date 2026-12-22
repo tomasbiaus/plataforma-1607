@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Logo, Btn } from '../ui';
-import { verLink, type Vista } from './datos';
+import { verLink, registrarVisita, type Vista } from './datos';
 import { Filtro, Grilla, Visor, useTags } from './Piezas';
 
 export default function ReferenciasCliente({ token }: { token: string }) {
@@ -11,7 +11,7 @@ export default function ReferenciasCliente({ token }: { token: string }) {
   const [tag, setTag] = useState('');
   const [abierta, setAbierta] = useState<string | null>(null);
 
-  const cargar = () => { setEstado('cargando'); verLink(token).then((x) => { setV(x); setEstado(x ? 'ok' : 'no'); }).catch(() => setEstado('error')); };
+  const cargar = () => { setEstado('cargando'); verLink(token).then((x) => { setV(x); setEstado(x ? 'ok' : 'no'); if (x) registrarVisita(token).catch(() => {}); }).catch(() => setEstado('error')); };
   useEffect(cargar, [token]);
   useEffect(() => { document.title = v ? `Referencias para ${v.cliente} · 1607` : 'Referencias · 1607'; }, [v]);
 

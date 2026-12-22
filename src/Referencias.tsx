@@ -5,10 +5,10 @@ import { cn, copyToClipboard } from './lib/utils';
 import { Btn, ConfirmBtn, useToast } from './ui';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetBody, SheetFooter } from './easyui/sheet';
 import { useStore } from './store';
-import { CLIENTES, slug } from './data';
+import { CLIENTES, slug, hace } from './data';
 import { analizarLink, NOMBRE_PLATAFORMA } from '../api/_lib/links';
 import * as api from './refs/datos';
-import type { Referencia, LinkCliente, Previa } from './refs/datos';
+import type { Referencia, LinkCliente, Previa, Entradas } from './refs/datos';
 import { Filtro, Grilla, Visor, useTags, type Ref } from './refs/Piezas';
 
 const campo = 'w-full rounded-lg bg-surface-raised px-3 text-[16px] sm:text-[14px] outline-none focus:ring-2 focus:ring-[var(--accent-ring)] placeholder:text-text-subtle';
@@ -20,6 +20,7 @@ export default function Referencias() {
   const toast = useToast();
   const [refs, setRefs] = useState<Referencia[] | null>(null);
   const [links, setLinks] = useState<LinkCliente[]>([]);
+  const [entradas, setEntradas] = useState<Entradas[] | null>(null);
   const [error, setError] = useState('');
   const [cliente, setCliente] = useState('');
   const [tag, setTag] = useState('');
@@ -29,7 +30,14 @@ export default function Referencias() {
   const [borrador, setBorrador] = useState<Borrador | null>(null);
 
   const traer = () => api.cargar().then((x) => { setRefs(x.refs); setLinks(x.links); setError(''); }).catch((e) => setError(e.message));
-  useEffect(() => { traer(); }, []);
+  useEffect(() => {
+    traer();
+    // las entradas se actualizan solas al volver a la pestaña
+    const ver = () => { if (document.visibilityState === 'visible') api.entradas().then(setEntradas).catch(() => {}); };
+    ver();
+    document.addEventListener('visibilitychange', ver);
+    return () => document.removeEventListener('visibilitychange', ver);
+  }, []);
 
   const clientes = Object.values(CLIENTES).map((c) => ({ id: c.id, nombre: c.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const nombre = (id: string) => clientes.find((c) => c.id === id)?.nombre;
@@ -105,7 +113,18 @@ export default function Referencias() {
         {tags.length > 0 && <Filtro label="Tema" valor={tag} onChange={setTag} opciones={[{ id: '', label: 'Todos' }, ...tags]} />}
       </div>
 
-      {cliente && cliente !== SIN && <LinkPrivado key={cliente} id={cliente} nombre={nombre(cliente) ?? ''} link={links.find((l) => l.cliente_id === cliente)} onCambio={(l) => setLinks((x) => [...x.filter((y) => y.cliente_id !== l.cliente_id), l])} />}
+      {cliente && cliente !== SIN && <LinkPrivado key={cliente} id={cliente} nombre={nombre(cliente) ?? ''} entradas={entradas ? entradas.find((e) => e.cliente_id === cliente) ?? null : undefined} link={links.find((l) => l.cliente_id === cliente)} onCambio={(l) => setLinks((x) => [...x.filter((y) => y.cliente_id !== l.cliente_id), l])} />}
+
+      {!cliente && !!entradas?.length && (
+        <section aria-label="Últimas entradas" className="mt-6 flex items-center sm:items-start gap-3 min-w-0">
+          <span className="eyebrow shrink-0 w-[62px] sm:leading-5">Entraron</span>
+          <div className="flex sm:flex-wrap gap-x-5 gap-y-1 min-w-0 overflow-x-auto [scrollbar-width:none]">
+            {[...entradas].sort((a, b) => b.ultima.localeCompare(a.ultima)).slice(0, 6).map((e) => (
+              <button key={e.cliente_id} onClick={() => { setCliente(e.cliente_id); setTag(''); }} className="shrink-0 text-[13px] whitespace-nowrap hover:underline underline-offset-2"><span className="font-medium">{nombre(e.cliente_id)}</span> <span className="text-text-muted">{hace(e.ultima)}</span></button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mt-8">
         {error ? <p className="text-text-secondary">No pude cargar las referencias: {error} <button onClick={traer} className="underline underline-offset-2">Probar de nuevo</button></p>
@@ -134,9 +153,10 @@ export default function Referencias() {
 }
 
 /* Link privado del cliente elegido */
-function LinkPrivado({ id, nombre, link, onCambio }: { id: string; nombre: string; link?: LinkCliente; onCambio: (l: LinkCliente) => void }) {
+function LinkPrivado({ id, nombre, link, entradas, onCambio }: { id: string; nombre: string; link?: LinkCliente; entradas?: Entradas | null; onCambio: (l: LinkCliente) => void }) {
   const toast = useToast();
   const [ocupado, setOcupado] = useState(false);
+  const [detalle, setDetalle] = useState(false);
   const url = link ? api.urlDeLink(link.token) : '';
   const hacer = async (f: () => Promise<void>) => { setOcupado(true); try { await f(); } catch (e: any) { toast('No se pudo: ' + e.message); } finally { setOcupado(false); } };
   const copiar = async (u: string) => toast((await copyToClipboard(u)) ? `Link de ${nombre} copiado` : 'No se pudo copiar: seleccioná el link y copialo');
@@ -161,6 +181,19 @@ function LinkPrivado({ id, nombre, link, onCambio }: { id: string; nombre: strin
             <Btn size="sm" variant="ghost" disabled={ocupado} onClick={() => hacer(async () => { await api.linkActivo(id, !link.activo); onCambio({ ...link, activo: !link.activo }); })}>{link.activo ? 'Pausar' : 'Activar'}</Btn>
             <ConfirmBtn confirmText="El anterior deja de andar. ¿Cambiar?" onConfirm={crear}>Cambiar link</ConfirmBtn>
           </div>
+          {entradas !== undefined && (
+            <div className="basis-full pt-3 border-t border-border text-[13px]">
+              {!entradas ? <p className="text-text-muted">Todavía no lo abrió nadie.</p> : (
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <p><span className="font-medium">Última entrada: {hace(entradas.ultima)}</span> <span className="text-text-muted">· {entradas.veces} {entradas.veces === 1 ? 'vez' : 'veces'} desde {entradas.dispositivos} {entradas.dispositivos === 1 ? 'dispositivo' : 'dispositivos'}</span></p>
+                    {entradas.veces > 1 && <button onClick={() => setDetalle(!detalle)} aria-expanded={detalle} className="text-[12px] text-text-muted hover:text-text-primary underline underline-offset-2">{detalle ? 'Ocultar' : 'Ver entradas'}</button>}
+                  </div>
+                  {detalle && <ul className="mt-2 space-y-1 text-text-secondary">{entradas.recientes.map((x) => <li key={x.cuando}>{hace(x.cuando)} <span className="text-text-muted">· {x.celular ? 'celular' : 'computadora'}</span></li>)}</ul>}
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
     </section>
